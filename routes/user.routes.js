@@ -23,6 +23,7 @@ router.post('/signup', async (req, res) => {
             res.status(201).json({
                 _id: user._id,
                 username: user.username,
+                token:generateToken(user._id),
                 message:"user created successfully"
             });
         }else{
@@ -46,14 +47,12 @@ router.post('/login', async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    const salt=await bcrypt.genSalt(10);
-    const hashedPassword=await bcrypt.hash(password,salt)
-    const passwordMatch = await bcrypt.compare(user.password, hashedPassword);
+    const passwordMatch = await bcrypt.compare(password, user.password);
 
     if (!passwordMatch) {
       return res.status(400).json({ message: "Password Incorret" });
     }
-     const token =  await generateToken(User._id)
+     const token = generateToken(user._id)
 
      res.cookie('token', token , {
          httpOnly:true,
@@ -61,7 +60,12 @@ router.post('/login', async (req, res) => {
          maxAge: 30*24*60*60*1000 
      })
 
-    res.status(200).json(user);
+    res.status(200).json({
+      _id: user._id,
+      username: user.username,
+      token: token,
+      message: "Login successful"
+    });
   } catch (error) {
     res.status(500).json({ message: "Server Error", error: error.message });
   }

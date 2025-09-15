@@ -1,11 +1,10 @@
 import express from 'express';
 import Entry from '../model/Task.model.js';
-import { protect } from '../middleware/auth.middleware.js';
 const router = express.Router();
 
-router.get('/', protect, async (req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const entries = await Entry.find({ userId: req.user.id }).sort({ date: -1 });
+    const entries = await Entry.find().sort({ date: -1 });
     res.json(entries);
   } catch (error) {
     console.error(error);
@@ -13,14 +12,11 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
-router.get('/:id', protect, async (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const entry = await Entry.findById(req.params.id);
     if (!entry) {
       return res.status(404).json({ message: 'Entry not found' });
-    }
-    if (entry.userId.toString() !== req.user.id) {
-      return res.status(401).json({ message: 'Not authorized' });
     }
     res.json(entry);
   } catch (error) {
@@ -32,16 +28,16 @@ router.get('/:id', protect, async (req, res) => {
   }
 });
 
-router.post('/', protect, async (req, res) => {
+router.post('/', async (req, res) => {
   try {
-    const { content, date } = req.body;
+    const { content, date, userId } = req.body;
     
     if (!content || !date) {
       return res.status(400).json({ message: 'Please provide content and date' });
     }
     
     const newEntry = new Entry({
-      userId: req.user.id,
+      userId: userId || null,
       content,
       date: new Date(date)
     });
@@ -54,9 +50,9 @@ router.post('/', protect, async (req, res) => {
   }
 });
 
-router.put('/:id', protect, async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
-    const { content, date } = req.body;
+    const { content, date, userId } = req.body;
 
     let entry = await Entry.findById(req.params.id);
 
@@ -64,12 +60,11 @@ router.put('/:id', protect, async (req, res) => {
       return res.status(404).json({ message: 'Entry not found' });
     }
 
-    if (entry.userId.toString() !== req.user.id) {
-      return res.status(401).json({ message: 'Not authorized' });
-    }
-
     entry.content = content || entry.content;
     entry.date = date ? new Date(date) : entry.date;
+    if (userId) {
+      entry.userId = userId;
+    }
     
     const updatedEntry = await entry.save();
     res.json(updatedEntry);
@@ -82,15 +77,11 @@ router.put('/:id', protect, async (req, res) => {
   }
 });
 
-router.delete('/:id', protect, async (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
-
     const entry = await Entry.findById(req.params.id);
     if (!entry) {
       return res.status(404).json({ message: 'Entry not found' });
-    }
-    if (entry.userId.toString() !== req.user.id) {
-      return res.status(401).json({ message: 'Not authorized' });
     }
     
     await entry.deleteOne();
